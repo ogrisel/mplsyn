@@ -100,9 +100,9 @@ close, so the models are not tuned to validation).
 |---|---|---|---|---|
 | 05 | scene classification (7 classes, 50 % ambiguous mixtures) | accuracy | 0.76 | 0.79 |
 | 06 | semantic segmentation (12 classes) | pixel acc / mIoU | 0.80 / 0.54 | 0.82 / 0.56 |
-| 07 | cloud occlusion | IoU / Dice | 0.82 / 0.90 | 0.80 / 0.89 |
+| 07 | cloud occlusion | IoU | 0.82 | 0.80 |
 | 08 | object detection @96 px (6 classes) | mAP@0.5 | 0.53 | 0.57 |
-| 09 | tree instance masks (per-anchor head) | instance IoU / count MAE (MAPE) | 0.72 / 0.9 (5 %) | 0.73 / 0.8 (6 %) |
+| 09 | tree instance masks (per-anchor head) | instance IoU / count MAE (MAPE) | 0.73 / 0.8 (5 %) | 0.73 / 0.8 (5 %) |
 
 All tasks run on **light sensor noise with ~20 % partial cloud cover**, so the
 scores are deliberately below a clean-data benchmark. That is the lesson, spelled

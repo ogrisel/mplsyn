@@ -235,7 +235,7 @@ notebook sections, and add three small PyTorch training notebooks (MPS).
 5. **R8-5 — three training notebooks** (`05_train_object_detection`,
    `06_train_semantic_segmentation`, `07_train_cloud_occlusion`): small
    from-scratch PyTorch models on the **MPS** device, each under 10 minutes,
-   with task metrics (precision/recall/F1/mIoU, pixel accuracy/mIoU, IoU/Dice).
+   with task metrics (precision/recall/F1/mIoU, pixel accuracy/mIoU, IoU).
    **Done**.
    - Note: unlike the visual-demo notebooks, the training notebooks contain
      cells that legitimately run for a few minutes (dataset generation and
@@ -441,7 +441,7 @@ iteration.
    the mean tree count for the instance task. A metric is only meaningful
    relative to what "doing nothing" scores.
 3. **Edu-3 — operating point for clouds (07).** Sweep the probability threshold
-   and plot IoU / Dice / precision / recall plus the precision-recall curve, to
+   and plot IoU / precision / recall plus the precision-recall curve, to
    show that 0.5 is a convention and that the operating point trades recall for
    precision.
 4. **Edu-4 — class prevalence vs per-class IoU (06).** Bar/annotate class
@@ -547,7 +547,7 @@ abstract encodings **visible** and the exercises **self-checkable**.
    Mask R-CNN-style target.
 3. **Clar-3 — key-terms box per notebook (05-08).** A short glossary of the
    jargon each notebook introduces (logits, softmax, CE; IoU/mIoU, ignore_index;
-   Dice, BCE-with-logits; anchor, objectness, NMS, mAP, ECE), so a reader never
+   BCE-with-logits; anchor, objectness, NMS, mAP, ECE), so a reader never
    has to leave the notebook to decode a term.
 4. **Clar-4 — exercise self-checks (05-08).** Append a "what to expect / how to
    check" note to each exercise so learners can verify their own experiments
@@ -718,7 +718,7 @@ read-out cites a stale number. Defects found:
    each other" map in the README (classification -> segmentation -> cloud ->
    detection/instance).
 7. **P3 — segmentation rare-class strategy**: the class-weighted experiment
-   exists; extend it with a short note/table of what more (dice loss, class
+   exists; extend it with a short note/table of what more (class
    sampling) would change.
 
 ### Round 42 — results
@@ -747,8 +747,8 @@ follow-ups, in priority order:
 2. **Add a cross-notebook learning path** to the README (link now present; expand
    into a short guided tour).
 3. **Split or add a "contents / how to skim" box to 08** (~50 cells, 4-5 min).
-4. **Deepen 07's "why" notes**: Dice vs IoU, and that temperature scaling does
-   not change the argmax/accuracy.
+4. **Deepen 07's "why" notes**: temperature scaling does not change the
+   argmax/accuracy.
 5. **Add a "when does this look wrong?" failure gallery** to the generator
    notebooks (overlapping conifers, clipped shadows, ...).
 6. **Add prerequisites and a rough time budget** to each notebook.

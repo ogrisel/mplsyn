@@ -15,7 +15,7 @@ the test metric once.
 |---|---|---|---|---|
 | 05 | `05_train_scene_classification` | image classification | scene data | train a CNN; read a confusion matrix honestly |
 | 06 | `06_train_semantic_segmentation` | per-pixel classification | scene + mask data | train a U-Net; read IoU / mIoU and per-class errors |
-| 07 | `07_train_cloud_occlusion` | binary segmentation | cloud masks | read IoU / Dice, operating points and calibration |
+| 07 | `07_train_cloud_occlusion` | binary segmentation | cloud masks | read IoU, operating points and calibration |
 | 08 | `08_train_object_detection` | object detection | object annotations | train an anchor detector; read mAP, PR, error causes |
 | 09 | `09_train_instance_segmentation` | instance segmentation | 08 + forest instances | add a mask head per anchor; read instance IoU and count error |
 
@@ -89,20 +89,20 @@ model and diagnose its per-class behaviour.
 - simulate cloud occlusion as a soft field, including a mix of opaque cores and
   semi-transparent veils;
 - train a U-Net for **binary segmentation** of the occlusion mask;
-- read **IoU, Dice and pixel accuracy**, and explain why accuracy misleads when
+- read **IoU and pixel accuracy**, and explain why accuracy misleads when
   clouds are the minority class;
 - treat the 0.5 threshold as a **convention**: a threshold sweep shows the
-  precision/recall operating point, and explain why Dice is usually preferred to
-  accuracy for this target;
+  precision/recall operating point, and explain why IoU is preferred to accuracy
+  for this target;
 - check **calibration** with a reliability diagram and fix over/under-confidence
   with **temperature scaling** (ECE before/after), noting that calibration does
   not change accuracy.
 
-**Key concepts:** binary segmentation, BCE-with-logits, sigmoid, IoU vs Dice vs
-accuracy, operating point, calibration / ECE, temperature scaling.
+**Key concepts:** binary segmentation, BCE-with-logits, sigmoid, IoU vs accuracy,
+operating point, calibration / ECE, temperature scaling.
 
-**Exercises.** Why Dice over accuracy here; widen the coverage range and describe
-the effect on IoU / Dice.
+**Exercises.** Why IoU over accuracy here; widen the coverage range and describe
+the effect on IoU.
 
 **After this notebook:** you understand overlap metrics, operating points and
 probability calibration for a binary mask.
@@ -149,13 +149,12 @@ mAP, PR curves and error breakdowns rather than a single number.
 extending the detector of 08 with a mask head per anchor.
 
 **Prerequisites.** Notebook 08 (anchor targets, objectness and box losses, NMS)
-and the segmentation ideas from 06-07 (IoU, Dice).
+and the segmentation ideas from 06-07 (IoU).
 
 **By the end you can:**
 - recall the **anchor target encoding** and why box offsets are regressed directly;
 - extend the detector with a **per-anchor mask head** (box-relative,
-  crop-and-resize target) and train it with **objectness + box + mask BCE +
-  soft Dice**;
+  crop-and-resize target) and train it with **objectness + box + mask BCE**;
 - evaluate instance masks with **instance IoU**, **detection rate** and
   **count MAE / MAPE** against a mean-count baseline, stratified by canopy
   density;
@@ -164,10 +163,10 @@ and the segmentation ideas from 06-07 (IoU, Dice).
 - separate unavoidable limits (a fully occluded crown) from things a model change
   could fix.
 
-**Key concepts:** box-relative masks, mask head per anchor, soft Dice, instance
+**Key concepts:** box-relative masks, mask head per anchor, instance
 IoU, detection rate, count error, density stratification.
 
-**Exercises.** Explain why Dice complements BCE; lower the score threshold and
+**Exercises.** Explain why the mask target is box-relative; lower the score threshold and
 watch count vs IoU; raise `MASK_SIZE` and weigh the accuracy gain against cost.
 
 **After this notebook:** you can build a small instance-segmentation model and
@@ -196,8 +195,8 @@ read count and mask quality separately.
 
 ### Gaps and recommendations
 
-1. **Deepen the "why" notes in 07** (Dice vs IoU; temperature scaling leaves the
-   argmax unchanged).
+1. **Deepen the "why" notes in 07** (temperature scaling leaves the argmax
+   unchanged).
 2. **Add prerequisites and a rough time budget** to each modeling notebook.
 3. **A cross-notebook learning path** in the README (this file provides the
    content) so a reader knows 05 -> 06 -> 07 -> 08 -> 09 builds up.

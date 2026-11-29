@@ -3,6 +3,27 @@
 Iteration log. Newest at the top. Each entry: item addressed, what changed,
 what the re-render showed, and follow-ups.
 
+### 2026-11-29 10:00 — Dice removed from 07/09, explicit torchinfo answers in 06
+
+- Dice is gone from the teaching notebooks; IoU is the only overlap metric. 06 and
+  08 never mentioned Dice. 07: removed it from the objectives, exercises, key
+  terms, maths, the demo, `evaluate` (now returns loss, IoU, accuracy), the
+  baselines and the threshold sweep (the plot shows IoU only). 09: removed the
+  soft-Dice term, so the mask loss is mask BCE only (`objectness + 2*box +
+  4*mask BCE`), updated the formula, recipe table, objectives and exercise 1 (now
+  "why is the mask target box-relative?"). README and LEARNING_OBJECTIVES updated;
+  ROADMAP items trimmed; older JOURNAL/VISUAL_QA entries are left as history.
+- Re-execution: 07 is numerically unchanged (val/test IoU 0.824 / 0.804). 09
+  without the Dice term is equivalent: val / test instance IoU 0.728 / 0.726
+  (was 0.723 / 0.733), detection 0.93 / 0.94, count MAE 0.82 / 0.77 (was 0.91 /
+  0.80). The density read-out in 09 was updated to the new numbers.
+- 06: the torchinfo take-aways are now a "Solution" cell that answers the four
+  exercise questions explicitly (shape per block, channels, spatial dimensions,
+  parameters vs multiply-adds). Answer 4 now shows how the 57,600 weights of each
+  3x3 convolution of `encoder4` are counted (BatchNorm parameters are mentioned,
+  not detailed). Markdown only, so no re-execution.
+- Follow-up: the 09 training cell takes about 56 s, above the 15 s per-cell target.
+
 ### 2026-11-23 01:35 — 05/06 review fixes, cell-time rule
 
 - Review of notebooks 05 and 06; prose fixes (no code or outputs changed):
