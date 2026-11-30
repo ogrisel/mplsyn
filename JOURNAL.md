@@ -3,6 +3,201 @@
 Iteration log. Newest at the top. Each entry: item addressed, what changed,
 what the re-render showed, and follow-ups.
 
+### 2026-11-30 01:18 — Text review of notebooks 05-09; learning-rate exercise in 06
+
+- Re-executed 05, 06, 07 and 09 with the published `v4` artifacts (downloaded, no local
+  generation): the numbers of 05, 07 and 09 are identical to the locally generated runs, so the
+  v4 files are equivalent to the previous data. 06 now runs in about 85 s (training 19 s).
+- 06: the training cell had been left half-edited (50 epochs in the code, 30 in the recipe, stale
+  outputs). It now trains 30 epochs with validation after epochs 5, 10, ..., 30 (guard
+  `(epoch + 1) % VALIDATION_EVERY`, like 07 and 09, so that the last epoch is validated and epoch 0 is
+  not). New results: validation 0.818 accuracy / 0.577 mIoU, test 0.828 / 0.569. The best
+  checkpoint is the last evaluation, so the model is not converged. Read-outs rewritten for the new
+  curves, per-class IoU, confusion matrix, prediction grid and failure gallery; the sample-figure
+  text now counts all ten images.
+- 06: new exercise at the end, "how sensitive is the training to the learning rate?" (helpers
+  `train_with_lr`, `plot_lr_runs`, `print_lr_runs`; predictions first, then the solution cells for
+  x10 / x100 and /10 / /100 against a reference, 15 epochs each, about 20 s per solution cell).
+  Findings: x10 learns faster at first but ends higher (0.72 vs 0.66 training loss) with an erratic
+  validation score; x100 stalls (1.15); /10 is smooth but about 5 times slower (1.21 after 15 epochs,
+  reached by the reference in 3); /100 has barely started (1.97). The validation mIoU is too noisy to
+  rank the rates by itself (the /10 run is above the reference in the middle of training). `evaluate`
+  takes an optional `network` argument for this.
+- 05: typos in the exercise questions and a wrong figure in the seed-study read-out (the accuracy
+  drop between epochs 9 and 10 is 0.75 to 0.67, not 0.76 to 0.67).
+- 07: the "Interpreting these numbers" section blamed the 0.5 probability threshold for the target
+  definition; the target is `occlusion > 0.4`. Both thresholds are now named.
+- 09: epochs in the read-out are counted from 0 like the printed log (best at epoch 59, not 60).
+- README row 06 and `LEARNING_OBJECTIVES.md` updated.
+- Not changed: 08 still validates at `epoch % VALIDATION_EVERY == 0` (epochs 0, 10, ..., 90); the last
+  epoch (99) is never validated. Fixing it means a 5 min re-run and a rewrite of the 08 numbers.
+
+### 2026-11-30 00:55 — Published datasets v4; boxes under 4 px removed from 08
+
+- Boxes whose two sides are both strictly smaller than 4 px are not annotated
+  (`MIN_BOX_SIDE_PX = 4`, `_box_strictly_smaller_than`). On the 624-image detection set this
+  removes 2,464 of 13,635 boxes, 1,891 of them boats. Longer thin boxes are kept.
+- Generator bumped to `DATASET_VERSION = "v4"` (the v3 cache is not reused). Staging regenerated.
+- Published GitHub release `v4` with the seven artifacts the loaders request (the other staged
+  versions are not uploaded). The default `DEFAULT_DATA_URL` now resolves. A fresh cache downloads
+  the 624-image detection file (13.9 MB) in about 4 s.
+- Notebook 08 re-executed on v4 (about 4.7 min):
+  validation mAP@0.5 0.56 (was 0.40 on the uncapped v3 data), test 0.53 (was 0.43).
+  Boats 0.67, building 0.79, tree 0.68, parking 0.46, rock 0.42, car 0.34 (the most boxes, lowest AP).
+  The 64 px ablation gives 0.22 / 0.24.
+- Validation cadence: the training loop in 08 now validates when `epoch % VALIDATION_EVERY == 0`,
+  i.e. at epochs 0, 10, ..., 90. The earlier `(epoch + 1)` guard validated at 9, 19, ..., 99. The
+  guard was not changed in this session; the read-outs describe the current schedule. Epoch 99 is not
+  validated, so the best checkpoint is the epoch-90 one.
+- README: row 08 is 0.56 / 0.53; the dataset link now points to the `v4` release.
+- Open: the miss-factor analysis (object size, scene, cloud) was run on the v3 model. It has not
+  been repeated on v4, so the attribution claims in the notes above come from v3.
+
+### 2026-11-30 00:20 — 08: every visible object annotated; partly clouded objects dropped at 50 %
+
+Visual check of the 08 annotations (scratch replay of the generator, not in the repo) confirmed
+that boxes under cloud are missed, but showed a larger defect:
+
+- The 90 % rule left annotated boxes that are 50 to 90 % under opaque cloud: 61 in validation, recall 0.05.
+- The cap of 24 objects per image dropped 1,337 of 3,847 visible validation objects (35 %;
+  2,050 of 7,264 in train), mostly small boats (679 in validation) and cars (431). The
+  detector was trained to treat them as background, and the scores counted them as nothing.
+
+Changes:
+
+- `DETECTION_MAX_OBJECTS = None`: every visible object is annotated.
+- `HIDDEN_BOX_SHARE = 0.5`: an object at least half under opaque cloud (alpha >= 0.8) is not annotated.
+- `DATASET_VERSION` bumped to `v3`. The v2 cache is not reused: the artifact names are cache keys,
+  and the detection content changed. Staging regenerated (28 files).
+- Test updated: a 71 % hidden box is hidden at 0.5, a 29 % hidden box is not.
+
+Results (08 re-executed on v3; about 3.5 min):
+
+- Validation mAP@0.5 0.40 (was 0.60), test 0.43 (was 0.59). The earlier numbers were inflated: the
+  dropped objects were the tiny ones. Training curve still rising at epoch 99 (0.40).
+- Per class: building 0.70, tree 0.59, parking 0.42, rock 0.34, car 0.30, boat 0.05.
+  Boats have a median side of 2.5 px at 96 px (cars 4.9 px). Boat precision drops to about 0.3 after the first detections.
+- Failure causes: localisation 721, background 438, duplicates 111, classification 11; 2,104 misses.
+- 64 px ablation: 0.22 / 0.22 (was 0.25 / 0.27 on the capped set).
+
+Audit of the misses (validation, 3,752 annotated boxes, 2,012 missed, scratch copy):
+
+- Recall by share of box under opaque cloud: 0 % 0.47, 0 to 25 % 0.35, 25 to 50 % 0.10.
+- Recall by mean cloud alpha: alpha < 0.05 0.49, 0.25 to 0.5 0.18, 0.5 to 0.8 0.07.
+- Only 186 of the 2,012 misses (9 %) have a mean alpha of at least 0.25 in the box.
+- Recall by box area: under 0.002 (about 4 px square) 0.20; 0.002 to 0.005 0.54; 0.005 to 0.02 0.69.
+- Class recall: boat 0.15, rock 0.37, car 0.45, parking 0.44, tree 0.64, building 0.71.
+
+Open:
+
+- Staged `v3` artifacts are not published. `DEFAULT_DATA_URL` now points at a `v3` release
+  that does not exist, and the README dataset paragraph still links `v1`.
+- 05, 06, 07 and 09 use the v3 names for their unchanged data (content verified identical for
+  classification, cloud, forest and segmentation in the v2 check; not re-executed).
+
+### 2026-11-29 23:49 — Review of the 05-09 text after the doubled data and the hidden-object rule
+
+Checked every read-out, recipe table and prose number of 05-09 against the outputs of
+the latest runs, and the figure-based claims against the regenerated figures (07 sweep,
+worst gallery and reliability diagram; 06 prediction grid and worst gallery; 09 prediction
+grid and histogram). Numbers, sizes, epochs and validation cadence were already consistent.
+Fixed:
+
+- 07: after temperature scaling the upper-middle bins sit 0.1 to 0.2 below the diagonal,
+  not "slightly, up to 0.1".
+- 08: the training paragraph said the augmentation stops overfitting "after ~30 epochs";
+  validation mAP is still rising at epoch 100. The dataset section now states the
+  hidden-object rule (at least 90 % of the box under opacity >= 0.8, not annotated).
+- 06: validation mIoU plateaus from epoch 14 (0.558 at epoch 14, 0.557 at the end), so
+  "still rising / under-trained" became "plateau, not clearly overfitting".
+- 09: "irreducible (a fully occluded crown)" contradicted the relabeling that drops fully
+  hidden crowns; it now says almost entirely hidden.
+- 05: epoch-to-epoch accuracy jitter is typically 0.03 to 0.05 with dips of about 0.1.
+- README: "~20 % cloud cover for all tasks" replaced by the actual situation (about 40 %
+  of the images in 06 and 08, clouded scenes in 07, no clouds in 05 and 09).
+
+Not changed: `VISUAL_QA.md` and `ROADMAP.md` stop at Round 43 (older numbers such as
+mAP 0.41 and 20 % clouds); the README dataset paragraph still links the `v1` release
+until `v2` is published.
+
+### 2026-11-29 23:44 — Detection: drop objects hidden by opaque clouds; dataset v2
+
+- `make_detection_data` no longer annotates an object whose box is at least 90 %
+  (`HIDDEN_BOX_SHARE`) under opaque cloud (occlusion alpha >= 0.8, `OPAQUE_OCCLUSION`).
+  `degrade_image(..., return_occlusion=True)` returns the cloud occlusion map; the
+  default image path is unchanged (identical images for 60 of 60 seeds). On the
+  generated detection set this removes 259 of 14,229 objects (about 1.8 %).
+- 09 forest tiles have no cloud layer, so this rule is a no-op there. Its only
+  occlusion is crown overlap, and fully hidden crowns were already not annotated by
+  the relabeling in `make_forest_data`. Adding clouds to forest tiles is an open
+  decision.
+- `DATASET_VERSION` bumped to `v2` (artifact names change). Staging regenerated
+  (21 files; v1 files kept for reference). The v2 classification, cloud, forest and
+  segmentation artifacts are content-identical to their v1 counterparts, so 05, 06,
+  07 and 09 results are unchanged. Only the detection artifacts changed.
+- 08 re-executed on the v2 data (about 3 min): validation mAP@0.5 0.60 (was 0.58),
+  test 0.59 (was 0.56). Part of the gain comes from the metric, not the model: the
+  removed objects were unreachable and were counted as misses before. Training
+  curves now have two panels (the redundant validation-loss panel is gone).
+- 08 failure analysis (validation): 1,370 false positives: localisation 689 (50 %),
+  background 526 (38 %), duplicate 146 (11 %), classification 9. 894 misses.
+  IoU sweep: mAP 0.60 / 0.42 / 0.19 at IoU 0.5 / 0.65 / 0.75. Score threshold
+  0.05 to 0.5: precision 0.54 to 0.73, recall 0.64 to 0.60, objects 2,986 to 2,055.
+  The 64 px ablation: val 0.25 / test 0.27 (96 px: 0.60 / 0.59).
+- 08 prose and read-outs rewritten from these numbers. The "irreducible" bullet now
+  says objects under opaque cloud are removed from the annotations, not scored as
+  irreducible errors. Added prints of the sweep values and class counts to make the
+  read-outs traceable. README row 08 updated to 0.60 / 0.59.
+- Open: `DEFAULT_DATA_URL` points at the `v2` release, which is not published yet.
+  Until it is, loaders warn and generate locally. The README dataset paragraph still
+  links `v1` and should move to `v2` at release.
+
+### 2026-11-29 23:50 — 05: 28 epochs, validation every epoch
+
+- Training loop of 05 reduced from 30 to 28 epochs and validated after every epoch
+  (the every-5-epochs guard is removed in the template and the solution; the exercise
+  text is back to "at the end of each epoch"). The 15-epoch seed study is unchanged.
+- Results (last-epoch weights, no checkpoint): validation accuracy 0.732, test 0.702
+  (was 0.679 / 0.679 with validation every 5 epochs). Validation loss is lowest at
+  epoch 14 (0.475) and rises afterwards while the training loss falls to 0.23: the
+  model overfits after about 14 epochs. Accuracy stays in 0.64 to 0.79 from epoch 3.
+- The dominant error is `urban` taken for `coastal` (16 of 32 validation urban scenes,
+  11 of 24 test). Read-outs of the confusion matrix, class counts, curves and both
+  galleries and the ceiling paragraph were rewritten from these numbers.
+- README row 05 updated to 0.73 / 0.70.
+
+### 2026-11-29 23:30 — Doubled data for 05-09, validation every 5/10 epochs
+
+- Sizes (train / val / test): 05 616 / 224 / 168 (144 per class, was 44 / 16 / 12 per
+  class-balanced split); 06 and 07 440 / 160 / 120 (720 images); 08 336 / 160 / 128
+  (624 images, FAST 252; train unchanged, val and test doubled; 64 px ablation 288
+  images); 09 300 / 112 / 88 (500 forests). `stage_datasets.NOTEBOOK_DATASETS` updated
+  and the files generated into `staging/` (about 6 min); the `v1` release does not
+  contain them, `DATASET_VERSION` is not bumped yet.
+- Validation every `VALIDATION_EVERY` epochs: 5 in 05, 06, 07 (07 now runs 20 epochs
+  so that the last epoch is validated), 10 in 08 and 09. Curves are plotted with
+  markers since they now have 3 to 7 points.
+- Fixed two small leaks found on the way: the anchors of 08 (full and 64 px runs) were
+  fitted on boxes that included part of the validation images, and those of 09 on all
+  forests; both now use the training images only.
+- Cost of a full run (wall time): 05 16 s, 06 36 s, 07 12 s, 09 63 s, 08 204 s. Slowest
+  cells: 06 training 21 s, 07 training 7 s, 09 training 57 s, 08 training 113 s (was 85 s).
+- Results (val / test): 05 acc 0.68 / 0.68 (was 0.76 / 0.79), 06 mIoU 0.558 / 0.552
+  (0.542 / 0.558), 07 IoU 0.913 / 0.907 (0.824 / 0.804), 08 mAP@0.5 0.580 / 0.559
+  (0.525 / 0.566), 09 instance IoU 0.719 / 0.720 (0.728 / 0.726).
+- Stability check (final val / test score over seeds, old = previous notebooks, new =
+  these ones; mean +/- sample std; 5 seeds, 4 for 06): 05 val 0.732+/-0.022 -> 0.738+/-0.040,
+  test 0.757+/-0.025 -> 0.706+/-0.016; 06 val 0.545+/-0.015 -> 0.568+/-0.023, test
+  0.564+/-0.017 -> 0.558+/-0.026; 07 val 0.863+/-0.022 -> 0.915+/-0.010, test
+  0.866+/-0.035 -> 0.911+/-0.014. Only 07 gets clearly better and more stable; doubling the
+  data halves the sampling error of the evaluation sets but does not remove the
+  epoch-to-epoch jitter of the constant learning rate. A trial with cosine learning-rate
+  decay on the new setup (not adopted yet): 06 val 0.599+/-0.004, test 0.593+/-0.006;
+  07 val 0.930+/-0.002, test 0.927+/-0.003; no effect on 05 (val 0.730+/-0.041), which
+  overfits after about 10 epochs (last-epoch weights are evaluated).
+- Analysis cells re-written from the new figures in 05 to 09 (read-outs, recipe tables,
+  README results table).
+
 ### 2026-11-29 10:00 — Dice removed from 07/09, explicit torchinfo answers in 06
 
 - Dice is gone from the teaching notebooks; IoU is the only overlap metric. 06 and

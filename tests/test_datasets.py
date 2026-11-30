@@ -223,3 +223,38 @@ def test_missing_release_asset_warns(data_dir, monkeypatch):
     with pytest.warns(UserWarning, match="404"):
         images, _ = load_cloud_data(2, size=24, seed=8)
     assert images.shape == (2, 3, 24, 24)
+
+
+def test_boxes_strictly_smaller_than_4px_are_not_annotated():
+    from mplsyn.datasets import MIN_BOX_SIDE_PX, _box_strictly_smaller_than
+
+    assert MIN_BOX_SIDE_PX == 4
+    # 3.9 x 3.9 px on a 100 px image: both sides under 4 px, so dropped.
+    assert _box_strictly_smaller_than((0.0, 0.0, 0.039, 0.039), 100)
+    # Exactly 4 px on both sides is kept ("strictly smaller").
+    assert not _box_strictly_smaller_than((0.0, 0.0, 0.04, 0.04), 100)
+    # 3 x 10 px is thin but not smaller than 4 px: one side reaches 10 px.
+    assert not _box_strictly_smaller_than((0.0, 0.0, 0.03, 0.10), 100)
+    images, objects = make_detection_data(4, size=96, seed=1)
+    for scene_objects in objects:
+        for obj in scene_objects:
+            width = (obj.bbox[2] - obj.bbox[0]) * 96
+            height = (obj.bbox[3] - obj.bbox[1]) * 96
+            assert width >= 4 or height >= 4
+
+
+def test_objects_under_opaque_cloud_are_not_annotated():
+    from mplsyn.datasets import _hidden_by_opaque_cloud
+
+    occlusion = np.zeros((10, 10))
+    occlusion[:5] = 1.0  # opaque cloud over the top half of the image (row 0 is the top)
+    # Box in the top half (y is up): fully under cloud, so hidden.
+    assert _hidden_by_opaque_cloud((0.0, 0.5, 0.5, 1.0), occlusion)
+    # Box in the bottom half: clear, so visible.
+    assert not _hidden_by_opaque_cloud((0.0, 0.0, 0.5, 0.5), occlusion)
+    # Box 5/7 under opaque cloud (about 71 %): hidden at HIDDEN_BOX_SHARE = 0.5.
+    assert _hidden_by_opaque_cloud((0.0, 0.3, 0.5, 1.0), occlusion)
+    # Box 2/7 under opaque cloud (about 29 %): still visible enough to annotate.
+    assert not _hidden_by_opaque_cloud((0.0, 0.0, 0.5, 0.7), occlusion)
+    # Semi-transparent cloud (alpha below OPAQUE_OCCLUSION) never hides an object.
+    assert not _hidden_by_opaque_cloud((0.0, 0.5, 0.5, 1.0), occlusion * 0.5)

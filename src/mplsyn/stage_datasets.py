@@ -28,17 +28,17 @@ DEFAULT_STAGING_DIR = "staging"
 #: generates (and caches) that dataset itself instead of using the staged file.
 NOTEBOOK_DATASETS = [
     # 05_train_scene_classification
-    (datasets.load_classification_data, {"n_per_class": 72, "size": 64}),
+    (datasets.load_classification_data, {"n_per_class": 144, "size": 64}),
     # 06_train_semantic_segmentation
-    (datasets.load_segmentation_data, {"n_samples": 360, "size": 64}),
+    (datasets.load_segmentation_data, {"n_samples": 720, "size": 64}),
     # 07_train_cloud_occlusion
-    (datasets.load_cloud_data, {"n_samples": 360, "size": 64}),
+    (datasets.load_cloud_data, {"n_samples": 720, "size": 64}),
     # 08_train_object_detection: full run, FAST run, 64 px resolution ablation
-    (datasets.load_detection_data, {"n_samples": 480, "size": 96}),
-    (datasets.load_detection_data, {"n_samples": 180, "size": 96}),
-    (datasets.load_detection_data, {"n_samples": 200, "size": 64, "seed": 7}),
-    # 08_train_object_detection: tree instance segmentation
-    (datasets.load_forest_data, {"n_samples": 400, "size": 64}),
+    (datasets.load_detection_data, {"n_samples": 624, "size": 96}),
+    (datasets.load_detection_data, {"n_samples": 252, "size": 96}),
+    (datasets.load_detection_data, {"n_samples": 288, "size": 64, "seed": 7}),
+    # 09_train_instance_segmentation: tree instance segmentation
+    (datasets.load_forest_data, {"n_samples": 500, "size": 64}),
 ]
 
 

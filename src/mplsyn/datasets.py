@@ -21,7 +21,7 @@ from matplotlib.path import Path
 from mplsyn.materials import MATERIALS
 from mplsyn.scene import SCENES, SceneObject, generate_scene
 from mplsyn.segmentation import semantic_mask
-from mplsyn.sensor import apply_sensor, clouds
+from mplsyn.sensor import apply_sensor, blur, clouds, haze, poisson_noise
 
 __all__ = [
     "CLASSIFICATION_CLASSES",
@@ -183,19 +183,30 @@ def split_classification(images, labels, n_val_per_class, n_test_per_class):
 # ---------------------------------------------------------------------------
 
 
-def degrade_image(image, rng):
-    """Small realistic sensor noise; ~40 % of images get partial cloud cover."""
+def degrade_image(image, rng, return_occlusion=False):
+    """Small realistic sensor noise; ~40 % of images get partial cloud cover.
+
+    With ``return_occlusion=True`` also returns the soft cloud-occlusion field in
+    [0, 1] (zeros for an image without clouds), so that callers can tell which
+    pixels are hidden. The cloudy branch runs the same steps and draws the same
+    random numbers as ``apply_sensor(..., kind="poisson", blur_radius=0.5,
+    haze_strength=0.06, cloud_coverage=...)``, so the images do not change.
+    """
+    occlusion = np.zeros(image.shape[:2])
     if rng.random() < 0.4:
-        return apply_sensor(
-            image, rng, kind="poisson", blur_radius=0.5,
-            haze_strength=0.06, cloud_coverage=rng.uniform(0.25, 0.5),
-        )
-    if rng.random() < 0.5:
-        return apply_sensor(
+        cloud_coverage = rng.uniform(0.25, 0.5)
+        hazed = haze(image, rng, strength=0.06)
+        clouded, occlusion = clouds(hazed, rng, coverage=cloud_coverage, return_mask=True)
+        blurred = blur(clouded, rng, radius=0.5)
+        degraded = poisson_noise(blurred, rng)
+    elif rng.random() < 0.5:
+        degraded = apply_sensor(
             image, rng, kind="poisson" if rng.random() < 0.5 else None,
             blur_radius=rng.uniform(0.0, 0.4), haze_strength=rng.uniform(0.0, 0.06),
         )
-    return image.copy()
+    else:
+        degraded = image.copy()
+    return (degraded, occlusion) if return_occlusion else degraded
 
 
 def make_segmentation_data(n_samples, size=64, seed=0):
@@ -263,15 +274,47 @@ DETECTION_SCENE_TYPES = [
     "urban", "urban", "urban", "urban", "urban_fringe", "urban_fringe",
     "coastal", "coastal", "coastal_city", "coastal_city",
 ]
-DETECTION_MAX_OBJECTS = 24  # keep the many small cars
+#: Every visible object is annotated (``None``: no cap). A cap silently dropped
+#: small boats and cars, which the detector then learned as background.
+DETECTION_MAX_OBJECTS = None
+#: Cloud occlusion from which a pixel counts as opaque (opaque cores reach 0.95-1).
+OPAQUE_OCCLUSION = 0.8
+#: An object is not annotated when this share of its box is under opaque cloud:
+#: it is mostly not visible, so it can neither be learned nor scored.
+HIDDEN_BOX_SHARE = 0.5
+#: A box is not annotated when both of its sides are strictly shorter than this
+#: many pixels of the rendered image. A longer thin box is kept.
+MIN_BOX_SIDE_PX = 4
+
+
+def _box_strictly_smaller_than(bbox, size, min_side_px=MIN_BOX_SIDE_PX):
+    """True if both sides of a box are strictly shorter than ``min_side_px``."""
+    x0, y0, x1, y1 = bbox
+    width = (x1 - x0) * size
+    height = (y1 - y0) * size
+    return width < min_side_px and height < min_side_px
+
+
+def _hidden_by_opaque_cloud(bbox, occlusion):
+    """True if most of an object's box lies under opaque cloud (see ``HIDDEN_BOX_SHARE``)."""
+    size = occlusion.shape[0]
+    x0, y0, x1, y1 = bbox
+    left = max(int(np.floor(x0 * size)), 0)
+    right = max(int(np.ceil(x1 * size)), left + 1)
+    top = max(int(np.floor((1 - y1) * size)), 0)
+    bottom = max(int(np.ceil((1 - y0) * size)), top + 1)
+    box = occlusion[top:bottom, left:right]
+    return box.size > 0 and (box >= OPAQUE_OCCLUSION).mean() >= HIDDEN_BOX_SHARE
 
 
 def make_detection_data(n_samples, size=96, seed=0, max_objects=DETECTION_MAX_OBJECTS):
-    """Urban/coastal detection images with their clean scene objects.
+    """Urban/coastal detection images with their visible scene objects.
 
     Returns ``(images, objects_per_image)``: float32 ``(N, 3, H, W)`` images and
-    a list of ``SceneObject`` lists (sorted large-first, capped at
-    ``max_objects``).
+    a list of ``SceneObject`` lists (sorted large-first, truncated to
+    ``max_objects`` when it is not None). Objects hidden by opaque cloud are left out, as an annotator
+    could not see them (see ``HIDDEN_BOX_SHARE``), and so are boxes strictly smaller than
+    ``MIN_BOX_SIDE_PX`` on both sides.
     """
     rng = np.random.default_rng(seed)
     images, objects_per_image = [], []
@@ -279,11 +322,19 @@ def make_detection_data(n_samples, size=96, seed=0, max_objects=DETECTION_MAX_OB
         scene_name = DETECTION_SCENE_TYPES[int(rng.integers(len(DETECTION_SCENE_TYPES)))]
         scene_seed = int(rng.integers(10_000))
         scene = generate_scene(scene_name, size=size, seed=scene_seed)
-        image = degrade_image(scene.image, rng)  # keep boxes from the clean scene
-        objects = [obj for obj in scene.objects if obj.label in DETECTION_LABEL_MAP]
+        # Boxes come from the clean scene; the cloud field tells which ones are hidden.
+        image, occlusion = degrade_image(scene.image, rng, return_occlusion=True)
+        objects = [
+            obj for obj in scene.objects
+            if obj.label in DETECTION_LABEL_MAP
+            and not _hidden_by_opaque_cloud(obj.bbox, occlusion)
+            and not _box_strictly_smaller_than(obj.bbox, size)
+        ]
         objects.sort(key=lambda obj: -((obj.bbox[2] - obj.bbox[0]) * (obj.bbox[3] - obj.bbox[1])))
         images.append(image)
-        objects_per_image.append(objects[:max_objects])
+        if max_objects is not None:
+            objects = objects[:max_objects]
+        objects_per_image.append(objects)
     image_array = np.stack(images).astype(np.float32).transpose(0, 3, 1, 2) / 255.0
     return image_array, objects_per_image
 
@@ -481,7 +532,7 @@ def forest_targets(instance_map, anchors, grid):
 # dataset: it is part of every file name, so stale artifacts are never reused.
 
 #: Part of every artifact name; bump it when the generated content changes.
-DATASET_VERSION = "v1"
+DATASET_VERSION = "v4"
 #: Environment variable overriding the cache directory.
 DATA_HOME_ENV = "MPLSYN_DATA_HOME"
 #: Environment variable holding the base URL of pregenerated artifacts, e.g.

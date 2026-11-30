@@ -64,15 +64,20 @@ whether an accuracy number actually means something.
   class 0;
 - read **per-class IoU** and **mean IoU (mIoU)**, and use a pixel-level
   **confusion matrix** plus a class histogram to see *which* classes confuse
-  (e.g. `rock` -> `gravel`, `road` <-> `built`);
+  (e.g. `snow`, `bare_soil` and `gravel` -> `rock`, `road` <-> `built`);
 - show why a **class-weighted loss** lifts the rare classes and raises mIoU, and
-  why pixel accuracy alone hides rare-class failure.
+  why pixel accuracy alone hides rare-class failure;
+- measure how sensitive the training is to the **learning rate** (divided or
+  multiplied by 10 and 100) and tell a too-small rate (slow, smooth) from a
+  too-large one (fast start, then noisy or stalled).
 
 **Key concepts:** semantic segmentation, softmax over classes per pixel,
-`ignore_index`, IoU / mIoU, pixel confusion matrix, class imbalance.
+`ignore_index`, IoU / mIoU, pixel confusion matrix, class imbalance, learning rate.
 
 **Exercises.** Find the lowest-IoU classes and relate them to class frequency and
-to the weighted-loss comparison.
+to the weighted-loss comparison; train with the learning rate multiplied and divided
+by 10 and 100, predict the outcome first, and compare the training loss and the
+validation mIoU curves.
 
 **After this notebook:** you can train and honestly evaluate a segmentation
 model and diagnose its per-class behaviour.

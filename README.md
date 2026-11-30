@@ -78,7 +78,7 @@ pixi run -e dev install-sklearn    # scikit-learn (anchor k-means)
 The modeling notebooks load their data with `mplsyn.datasets.load_*`, which read a
 pregenerated `.npz` from the local cache (`~/.cache/mplsyn`, or `$MPLSYN_DATA_HOME`),
 else download it from `$MPLSYN_DATA_URL` (default: the
-[`v1` release](https://github.com/ogrisel/mplsyn/releases/tag/v1)), else generate it once and cache it.
+[`v4` release](https://github.com/ogrisel/mplsyn/releases/tag/v4)), else generate it once and cache it.
 To build the artifacts for every notebook into `./staging/` (git-ignored):
 
 ```bash
@@ -98,20 +98,22 @@ close, so the models are not tuned to validation).
 
 | notebook | task (64 px unless noted) | metric | validation | test |
 |---|---|---|---|---|
-| 05 | scene classification (7 classes, 50 % ambiguous mixtures) | accuracy | 0.76 | 0.79 |
-| 06 | semantic segmentation (12 classes) | pixel acc / mIoU | 0.80 / 0.54 | 0.82 / 0.56 |
-| 07 | cloud occlusion | IoU | 0.82 | 0.80 |
-| 08 | object detection @96 px (6 classes) | mAP@0.5 | 0.53 | 0.57 |
-| 09 | tree instance masks (per-anchor head) | instance IoU / count MAE (MAPE) | 0.73 / 0.8 (5 %) | 0.73 / 0.8 (5 %) |
+| 05 | scene classification (7 classes, 50 % ambiguous mixtures) | accuracy | 0.73 | 0.70 |
+| 06 | semantic segmentation (12 classes) | pixel acc / mIoU | 0.82 / 0.58 | 0.83 / 0.57 |
+| 07 | cloud occlusion | IoU | 0.91 | 0.91 |
+| 08 | object detection @96 px (6 classes, boxes >= 4 px) | mAP@0.5 | 0.56 | 0.53 |
+| 09 | tree instance masks (per-anchor head) | instance IoU / count MAE (MAPE) | 0.72 / 0.8 (5 %) | 0.72 / 0.7 (4 %) |
 
-All tasks run on **light sensor noise with ~20 % partial cloud cover**, so the
+All tasks run on **light sensor noise**; the scenes of 06 and 08 also get partial cloud
+cover (about 40 % of the images, mostly opaque), 07 is built from clouded scenes and 05 and 09
+have no clouds, so the
 scores are deliberately below a clean-data benchmark. That is the lesson, spelled
 out in each notebook's "Interpreting these numbers" section.
 
 **How to improve, and where the ceiling is**
 
-- **Resolution** is the main lever for small objects (a car is ~4 px even at
-  96 px): a 128 px run is the natural next experiment.
+- **Resolution** is the main lever for small objects (cars are ~5 px at 96 px, and
+  many boats and trees only a few pixels): a 128 px run is the natural next experiment.
 - **Anchor shapes** matter as much as resolution: clustering the box shapes in
   **log space** gives small objects their own anchor and lifted car/rock/tree AP
   noticeably (see notebook 08).
