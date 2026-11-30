@@ -3,6 +3,28 @@
 Iteration log. Newest at the top. Each entry: item addressed, what changed,
 what the re-render showed, and follow-ups.
 
+### 2026-11-30 01:32 — Validate epoch 0 and the last epoch in notebooks 06-09
+
+- The validation guard is now `epoch % VALIDATION_EVERY == 0 or epoch == EPOCHS - 1`,
+  so every run records the score after the first epoch and after the last one. The last gap is
+  shorter than the step when the length is not a multiple of it (06: 0, 5, ..., 25, 29; 07: 0, 5,
+  ..., 15, 19; 08: 0, 10, ..., 90, 99; 09: 0, 10, ..., 60, 69). The 64 px ablation in 08 uses the
+  same rule over its 40 epochs (0, 5, ..., 35, 39).
+- Re-executed 06, 07, 08 and 09. 06 keeps the same best checkpoint (epoch 29, validation mIoU 0.577,
+  test 0.569); the curve now shows the epoch-0 score (0.14) and a dip to 0.43 at epochs 20 and 25.
+- 07: the old best point (epoch 9, IoU 0.913) is no longer sampled. The best is now the last epoch
+  (0.912), test IoU 0.903 (was 0.907). The validation IoU no longer shows the epoch-14 dip. ECE is
+  0.015 before temperature scaling and 0.004 at T=0.69 (was 0.063 / 0.011 at T=0.49). Worst scenes
+  are IoU 0.22 to 0.61.
+- 08: epoch 99 is now evaluated (mAP@0.5 0.546) and is below epoch 90 (0.559), so the checkpoint and
+  the reported 0.559 / 0.534 are unchanged, and the curve is no longer described as still rising.
+  The validation loss is lowest at epoch 99, not at the best-mAP epoch. The 64 px ablation is
+  0.225 / 0.181 (was 0.22 / 0.24).
+- 09: the best instance IoU is now epoch 40 (0.722) rather than epoch 59 (0.719). Validation count
+  MAE is 1.13 (8 %) and test 1.02 (7 %), worse than the previous checkpoint (0.81 / 0.69), because
+  the checkpoint is chosen on instance IoU. Detection rate 0.94 / 0.95.
+- README rows 07 and 09 updated. 05 already validates every epoch, so it was left as is.
+
 ### 2026-11-30 01:18 — Text review of notebooks 05-09; learning-rate exercise in 06
 
 - Re-executed 05, 06, 07 and 09 with the published `v4` artifacts (downloaded, no local
